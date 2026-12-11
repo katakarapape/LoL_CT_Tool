@@ -97,6 +97,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 `.venv` に PyInstaller を入れて `dist\LoL_CT_Tool.exe` を作ります。Python 版は `python lol_cd_tool.py` でそのまま動きます。
+`run.bat` をダブルクリックしても Python 版が起動します（コンソール窓は出ません。`run.bat --mock sample_allgamedata.json` のように引数も渡せます）。
 
 ## 仕組み
 
