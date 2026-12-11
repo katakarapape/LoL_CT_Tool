@@ -881,15 +881,25 @@ def enemies_from_champ_select(session, by_key):
 
 # --- 常駐・スタートアップ登録 ---------------------------------------------------
 def acquire_single_instance():
-    """常駐の二重起動防止。取得できたソケットを返す（プロセス終了まで保持）。"""
+    """二重起動防止（常駐・通常のウィンドウどちらも）。取得できたソケットを返す（プロセス終了まで保持）。
+    このソケットは、後から起動したほうが「ウィンドウを出して」と伝える窓口にもなる。"""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         s.bind(("127.0.0.1", SINGLE_INSTANCE_PORT))
-        s.listen(1)
+        s.listen(4)
         return s
     except OSError:
         s.close()
         return None
+
+
+def notify_running_instance():
+    """起動中のほうにウィンドウを前に出すよう伝える（伝えられなくても何もしない）。"""
+    try:
+        with socket.create_connection(("127.0.0.1", SINGLE_INSTANCE_PORT), timeout=1) as s:
+            s.sendall(b"show")
+    except OSError:
+        pass
 
 
 def load_settings():
@@ -1101,10 +1111,11 @@ class TrayIcon:
 
 # --- UI -----------------------------------------------------------------------
 class App:
-    def __init__(self, root, mock_path=None, resident=False):
+    def __init__(self, root, mock_path=None, resident=False, lock=None):
         self.root = root
         self.mock_path = mock_path
         self.resident = resident
+        self.lock = lock  # 二重起動防止のソケット（後から起動されたほうからの合図もここで受ける）
         self.settings = load_settings()
         self.lcu = Lcu()
         self.champs = None
@@ -1278,6 +1289,8 @@ class App:
                                  on_show=lambda: self.results.put(("tray_show", None)),
                                  on_quit=lambda: self.results.put(("tray_quit", None)))
 
+        if lock:
+            threading.Thread(target=self._listen_instances, daemon=True).start()
         threading.Thread(target=self._load_data, daemon=True).start()
         threading.Thread(target=self._voice_worker, daemon=True).start()
         threading.Thread(target=update_worker, daemon=True,
@@ -1307,13 +1320,35 @@ class App:
         if self.tray:
             self.tray.stop()
         self.root.destroy()
+        # 通常のウィンドウを閉じたとき、自動起動が有効なら常駐に引き継ぐ（同時には動かさない）
+        if not self.resident and self.lock and is_startup_registered():
+            self.lock.close()
+            self.lock = None
+            start_resident()
+
+    def _listen_instances(self):
+        """後から起動されたほうからの「ウィンドウを出して」を受けて、自分のウィンドウを前に出す。"""
+        while True:
+            try:
+                conn, _ = self.lock.accept()
+            except OSError:
+                return  # ソケットを閉じた（終了時）
+            with conn:
+                conn.settimeout(1)
+                try:
+                    if conn.recv(16) == b"show":
+                        self.results.put(("tray_show", None))
+                except OSError:
+                    pass
 
     def _toggle_autostart(self):
         try:
             if self.autostart_var.get():
                 install_startup()
-                start_resident()  # 登録したらすぐ常駐も開始
-                self._flash("自動起動を有効にしました（常駐を開始）")
+                if self.resident:
+                    self._flash("自動起動を有効にしました")
+                else:  # 同時に2つ動かさないよう、常駐はこのウィンドウを閉じたときに始める
+                    self._flash("自動起動を有効にしました（このウィンドウを閉じると常駐を開始）")
             else:
                 uninstall_startup()
                 self._flash("自動起動を解除しました")
@@ -1454,8 +1489,8 @@ class App:
         if not lines:
             return
         self.announced.update(sec for sec, _ in lines)
-        # 常駐と手動起動のウィンドウが同時に動いているときは常駐側だけが読む（二重に鳴らさない）
-        if not load_settings()["timer_voice"] or (not self.resident and is_resident_running()):
+        # 二重起動しない（main の acquire_single_instance）ので、読み上げるのは常に自分だけ
+        if not load_settings()["timer_voice"]:
             return
         for _, text in lines:
             self.voice_queue.put(text)
@@ -2040,13 +2075,15 @@ def main():
         print(uninstall_startup())
         return
 
-    lock = None
-    if args.resident:
-        lock = acquire_single_instance()
-        if lock is None:
-            return  # 既に常駐中
+    # 二重起動しない。既に動いていれば（常駐中も含む）そちらのウィンドウを前に出して終わる。
+    # 常駐として起動されたとき（ログイン時など）は、何も出さずに終わる
+    lock = acquire_single_instance()
+    if lock is None:
+        if not args.resident:
+            notify_running_instance()
+        return
     root = tk.Tk()
-    App(root, mock_path=args.mock, resident=args.resident)
+    App(root, mock_path=args.mock, resident=args.resident, lock=lock)
     root.mainloop()
 
 
