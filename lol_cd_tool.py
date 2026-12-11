@@ -357,9 +357,10 @@ RANGE_SCALING = {
 # LoL Wiki の各記事より（2026-10 時点）。'' は射程なし（自身対象など）
 # チャンピオンID → (もう一方の形態名, その形態の通常攻撃射程, {スキルキー: 射程})
 ALT_FORMS = {
-    "Jayce": ("キャノン", 500, {"Q": "1050", "W": "", "E": "650"}),
-    "Elise": ("蜘蛛", 125, {"Q": "475", "W": "", "E": "825"}),
-    "Nidalee": ("クーガー", 125, {"Q": "", "W": "375", "E": ""}),
+    # ジェイス・エリス・ニダリーのスキルは SPLIT_FORMS で形態ごとに2行で出す（ここは通常攻撃の射程だけ）
+    "Jayce": ("キャノン", 500, {}),
+    "Elise": ("蜘蛛", 125, {}),
+    "Nidalee": ("クーガー", 125, {}),
     "Gnar": ("メガ", 175, {"Q": "1150", "W": "550", "E": "675"}),
 }
 
@@ -409,6 +410,7 @@ AA_EMPOWER = {
     "Udyr": {"Q": ("175", False)},
     "Hecarim": {"E": ("225〜425", False)},  # 移動距離に応じて伸びる
     "Zaahen": {"Q": ("200", False)},  # 初回・再発動とも次のAAが +25（V26.22 時点）
+    "Malphite": {"W": ("175", False)},  # 次のAAが +50（基本 125。V26.09 時点）
 }
 
 
@@ -436,7 +438,9 @@ SPECIAL_RANGE = {
     "Riven": {"R": "R2 1100"},  # 再発動の Wind Slash。Q の3段目は範囲が広がるが数値の記載なし
     # Q1 は 625 の長方形、Q2 は 475、Q3 は 200 先を中心にした半径 300 の円（先端まで 500）
     "Aatrox": {"Q": "Q1 625 Q2 475 Q3 500"},
-    "Akali": {"E": "825 E2 全域"},  # 再発動はマークした敵へ距離無制限でダッシュ
+    # E の再発動はマークした敵へ距離無制限でダッシュ。Q は扇形で TARGET RANGE 500（DDragon は 550）。
+    # R1 は射程 675 の敵を指定して 750 ダッシュ（敵に当たると最大 900）、R2 は向きを指定して 800 ダッシュ（V26.17 時点）
+    "Akali": {"Q": "500", "E": "825 E2 全域", "R": "R1 675 ダッシュ750 R2 800"},
     "LeeSin": {"Q": "1200 Q2 1250", "E": "450 E2 550"},
     # Q1 は半径 400 の扇（180°）、Q2 は長さ 650 の直線（DDragon の 650 は Q2 の値）。V26.20 時点
     "Ambessa": {"Q": "Q1 400 Q2 650"},
@@ -449,6 +453,100 @@ SPECIAL_RANGE = {
 PASSIVE_RANGE = {
     "Ambessa": "ダッシュ175〜350",  # スキル後の移動・攻撃で短くダッシュ（Target Range 175-350）
 }
+
+
+# 1つのスキル枠に2つの形態のスキルがあり、CD・射程が別のもの。Q1/Q2 のように2行で表示する。
+# Data Dragon は1つ目の形態の値しか持たないので固定で持つ。LoL Wiki の各記事より
+# （レク＝サイ: 2026-12 / V26.13 時点。潜伏Qは JP Wiki が 1650、英語版が 1500 で英語版を採用）
+# チャンピオンID → ((1行目の形態名, 2行目の形態名), {スキルキー: ((名前, CD, 射程), (名前, CD, 射程))})
+#   JP Wiki の説明文は 2行目のスキル名で始まる行から後ろを2行目の説明として分ける
+SPLIT_FORMS = {
+    "RekSai": (("非潜伏", "潜伏"), {
+        "Q": (("女王の怒り", "4/3.5/3/2.5/2", "325"), ("獲物定め", "10", "1500")),
+        "W": (("潜伏", "4", "ソナー1500"), ("襲撃", "1", "円250")),  # 同じ敵への打ち上げは 10→6 秒に1回
+        "E": (("激情の牙", "6", "250"), ("掘削", "18/17/16/15/14", "850")),
+    }),
+    # 以下は JP Wiki の各ページより（2026-12 時点）。1行目は Data Dragon と同じ形態
+    # エリスの蜘蛛E は JP Wiki が 750、英語版 LoL Wiki が 825 で、以前から表示していた英語版を採用
+    "Elise": (("ヒト", "蜘蛛"), {
+        "Q": (("神経毒", "6", "615"), ("毒牙", "6", "475")),
+        "W": (("子蜘蛛爆弾", "12", "950"), ("猛食", "6", "")),
+        "E": (("繭化", "12/11.5/11/10.5/10", "1075"), ("蜘蛛の糸", "22/21/20/19/18", "825")),
+    }),
+    "Jayce": (("ハンマー", "キャノン"), {
+        "Q": (("スカイバスター", "16/14/12/10/8/6", "600"), ("ショックブラスト", "8", "1050 E1600")),
+        "W": (("ライトニング", "10", "285"), ("ハイパーチャージ", "13/11.4/9.8/8.2/6.6/5", "")),
+        "E": (("サンダーブロー", "20/18/16/14/12/10", "240"), ("アクセルゲート", "16", "650")),
+    }),
+    "Nidalee": (("ヒト", "クーガー"), {
+        "Q": (("槍投げ", "6", "1500"), ("テイクダウン", "6", "AA200")),
+        "W": (("虎挟み", "13/12/11/10/9", "900"), ("ジャンプ", "6", "375 印750")),  # 印=マーキング中の敵へ
+        "E": (("高揚", "12", "900"), ("クロウ", "6", "300")),
+    }),
+}
+
+
+def split_wiki_text(text, second_name):
+    """JP Wiki の説明文を2つの形態に分ける。分けられなければ (text, text)。"""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if i and line.startswith(second_name):
+            return "\n".join(lines[:i]), "\n".join(lines[i:])
+    return text, text
+
+
+# 時間経過でチャージ（スタック）が溜まるスキル。Data Dragon の CD は連続で使うときの CD（固定CD）
+# なので、CD 欄にはチャージ1つが溜まる時間を出し、その後ろに「連0.5」のように連続使用の CD を添える。
+# CommunityDragon のゲームデータ（mAmmoRechargeTime / mMaxAmmo / cooldownTime）で全チャンピオンを
+# 洗い出し、LoL Wiki で確認（2026-12 / V26.23 時点）。
+#   除外: ルブランR・ワーウィックW・カーサスQ（内部でチャージを使うだけで、溜まる時間 < CD）、
+#         ケイルドの降馬Q（Data Dragon に無い形態）、シンドラQ（欠片40個で2チャージになる条件付き）
+# チャンピオンID → {スキルキー: (チャージが溜まる時間, 連続で使うときの CD, 最大チャージ数)}
+AMMO_SKILLS = {
+    "Amumu": {"Q": ("16/15/14/13/12", "3", "2")},
+    "Ashe": {"E": ("90/80/70/60/50", "5", "2")},
+    "Azir": {"W": ("12/10.5/9/7.5/6", "1.5", "2")},
+    "Bard": {"W": ("18", "0", "2")},
+    "Caitlyn": {"W": ("26/22/18/14/10", "0.5", "3/3/4/4/5")},
+    "Corki": {"R": ("20", "2", "4")},
+    "Gangplank": {"E": ("17/16/15/14/13", "0.5", "3/3/4/4/5")},  # 連続 CD は Wiki の固定CD
+    "Heimerdinger": {"Q": ("20", "1", "3")},
+    "Ivern": {"W": ("20", "0.5", "3")},
+    "Jhin": {"E": ("24/21.5/19/16.5/14", "2", "2")},
+    "Kalista": {"W": ("90/80/70/60/50", "30", "2")},
+    "Milio": {"E": ("17/16/15/14/13", "0.5", "2")},
+    "Nilah": {"E": ("26/22.5/19/15.5/12", "0.5", "2")},
+    "Rumble": {"E": ("6", "0.5", "2")},
+    "Teemo": {"R": ("35/30/25", "0.25", "3/4/5")},
+    "Velkoz": {"W": ("18/17/16/15/14", "1.5", "2")},
+    "Vi": {"E": ("12/11/10/9/8", "1", "2")},
+    "Zyra": {"W": ("16/14.5/13/11.5/10", "0", "2")},
+}
+
+
+def ammo_repeat(champ_id, skey):
+    """チャージ系スキルなら連続で使うときの CD（'0.5' など）、それ以外は None。"""
+    ammo = AMMO_SKILLS.get(champ_id, {}).get(skey)
+    return ammo[1] if ammo else None
+
+
+def spell_entries(champ):
+    """カードに並べるスキルの行: [(表示キー, 開閉キー, 名前, CD, 射程, 説明の取り出し方)]。
+    説明の取り出し方は (スキルキー, 何番目の形態か or None)。
+    チャージ系スキルの CD はチャージが溜まる時間（連続使用の CD は ammo_repeat で取る）。"""
+    split = SPLIT_FORMS.get(champ["id"])
+    entries = []
+    for skey, spell in zip(SPELL_KEYS, champ["spells"]):
+        forms = split[1].get(skey) if split else None
+        if not forms:
+            ammo = AMMO_SKILLS.get(champ["id"], {}).get(skey)
+            entries.append((skey, skey, spell["name"],
+                            ammo[0] if ammo else spell.get("cooldownBurn", ""),
+                            champ_spell_range_text(champ, skey, spell), (skey, None)))
+            continue
+        for n, (name, cd, rng) in enumerate(forms):
+            entries.append((f"{skey}{n + 1}", f"{skey}{n + 1}", name, cd, rng, (skey, n)))
+    return entries
 
 
 def champ_spell_range_text(champ, key, spell):
@@ -544,7 +642,8 @@ def spell_range_text(burn):
         nums = [float(v) for v in vals]
     except ValueError:
         return ""
-    if not nums or max(nums) <= 0 or max(nums) >= 25000:
+    # 20 などのごく小さい値は変身（エリスR・ニダリーR）など自身対象のもの
+    if not nums or max(nums) <= 25 or max(nums) >= 25000:
         return ""
     if min(nums) >= 5000:
         return "全域"
@@ -1780,9 +1879,11 @@ class App:
                 parts.append(f"P {passive_cd}({passive_range})" if passive_cd and passive_range
                              else f"P {passive_cd or passive_range}")
             # スキルのキーは key と別名にする（key はクリック時に参照する開閉状態のキー）
-            for skey, spell in zip(SPELL_KEYS, champ["spells"]):
-                part = f"{skey} {cd_range(spell.get('cooldownBurn', ''))}"
-                spell_range = champ_spell_range_text(champ, skey, spell)
+            for label, _, _, cd, spell_range, (base_key, _) in spell_entries(champ):
+                part = f"{label} {cd_range(cd)}"
+                repeat = ammo_repeat(cid, base_key)
+                if repeat is not None:
+                    part += f" 連{repeat}"
                 parts.append(f"{part}({spell_range})" if spell_range else part)
             summary = tk.Label(card, text="   ".join(parts), bg=bg, fg=PASSIVE_FG, anchor="w",
                                justify="left", wraplength=wrap + 40, cursor="hand2",
@@ -1834,14 +1935,18 @@ class App:
 
         # Q/W/E/R も名前をクリックで JP Wiki の説明文を開閉（取得できなければ公式の説明文）
         wiki_spells = (self.passives.get(cid) or {}).get("spells", {})
-        for i, (skey, spell) in enumerate(zip(SPELL_KEYS, champ["spells"])):
-            cd = spell.get("cooldownBurn", "")
+        # レク＝サイなど2形態のスキルは Q1/Q2 の2行（横4列では同じ列に上下で並べる）
+        for i, (label, skey, spell_name, cd, spell_range, (base_key, form)) in enumerate(
+                spell_entries(champ)):
+            spell = champ["spells"][SPELL_KEYS.index(base_key)]
             cd_text = cd if cd and cd != "0" else "—"
+            repeat = ammo_repeat(cid, base_key)
+            if repeat is not None:  # チャージが溜まる時間の後ろに連続で使うときの CD
+                cd_text += f" 連{repeat}"
             spell_open = (key, skey) in self.expanded_spells
-            key_label = tk.Label(grid, text=skey, bg=bg, fg=KEY_FG, width=2, pady=0,
+            key_label = tk.Label(grid, text=label, bg=bg, fg=KEY_FG, width=2, pady=0,
                                  cursor="hand2", font=("Consolas", 10, "bold"))
-            spell_range = champ_spell_range_text(champ, skey, spell)
-            name_text = f"{spell['name']}  {spell_range}" if spell_range else spell["name"]
+            name_text = f"{spell_name}  {spell_range}" if spell_range else spell_name
             name_label = tk.Label(grid, text=f"{name_text} {'▼' if spell_open else '▶'}", bg=bg,
                                   fg=FG, anchor="w", pady=0, cursor="hand2", font=("Yu Gothic UI", 9))
             for w in (key_label, name_label):
@@ -1850,11 +1955,11 @@ class App:
                                 pady=0, font=("Consolas", 10))
             # 説明文は開いたスキルの行の下（2×2 は2つ並んだ行の下、横4列は全スキルの下）に出す
             if layout == "row":
-                col = i * 2
-                key_label.grid(row=2, column=col, sticky="w")
-                name_label.grid(row=2, column=col + 1, sticky="w", padx=(2, 6))
-                cd_label.grid(row=3, column=col + 1, sticky="w", padx=(2, 6))
-                text_row = 4 + i
+                col, sub = SPELL_KEYS.index(base_key) * 2, form or 0
+                key_label.grid(row=2 + sub * 2, column=col, sticky="w")
+                name_label.grid(row=2 + sub * 2, column=col + 1, sticky="w", padx=(2, 6))
+                cd_label.grid(row=3 + sub * 2, column=col + 1, sticky="w", padx=(2, 6))
+                text_row = 6 + i
             elif layout == "column":
                 key_label.grid(row=2 + i * 2, column=0, sticky="w")
                 name_label.grid(row=2 + i * 2, column=1, sticky="w", padx=(2, 6))
@@ -1868,14 +1973,18 @@ class App:
                               padx=(0, 14 if col == 0 else 0))
                 text_row = row + 1 + i % 2
             if spell_open:
-                if skey in wiki_spells:
-                    title, text = wiki_spells[skey]["name"], wiki_spells[skey]["text"]
+                if base_key in wiki_spells:
+                    title, text = wiki_spells[base_key]["name"], wiki_spells[base_key]["text"]
+                    if form is not None:  # 形態ごとの説明だけを出す（先頭行が「名前 (潜伏)」）
+                        second = SPLIT_FORMS[cid][1][base_key][1][0]
+                        part = split_wiki_text(text, second)[form]
+                        title, text = (part.split("\n", 1) + [""])[:2] if part != text else (title, text)
                 elif cid not in self.passives:
                     title, text = spell["name"], "JP Wiki から取得中…"
                 else:
                     title = spell["name"]
                     text = html_to_text(spell.get("description", "")) + "\n（公式の説明文）"
-                tk.Label(grid, text=f"[{skey}] {title}\n{text}".replace(" ", " "), bg=bg,
+                tk.Label(grid, text=f"[{label}] {title}\n{text}".replace(" ", " "), bg=bg,
                          fg=PASSIVE_FG, anchor="w", justify="left", wraplength=wrap,
                          font=("Yu Gothic UI", 9)
                          ).grid(row=text_row, column=1, columnspan=last_col, sticky="w",
