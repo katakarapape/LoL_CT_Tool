@@ -45,6 +45,30 @@ FROZEN = getattr(sys, "frozen", False)  # PyInstaller で exe 化されている
 APP_DIR = Path(sys.executable if FROZEN else __file__).resolve().parent
 CACHE_DIR = Path(os.environ.get("LOCALAPPDATA", APP_DIR)) / "LoL_CT_Tool" / "cache"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def dev_version_label():
+    """リリース版でなければ git のタグから『1.0.23（開発版）』のような表示を作る。
+    タグより後のコミットがあれば『1.0.23+2』、未コミットの変更があれば『・変更あり』を付ける。
+    git が使えなければ 'dev'。更新確認などの判定には VERSION（'dev'）のほうを使う。"""
+    if VERSION != "dev":
+        return VERSION
+    if FROZEN:
+        return "dev"
+    try:
+        out = subprocess.run(["git", "describe", "--tags", "--dirty", "--match", "v*"],
+                             cwd=Path(__file__).resolve().parent, capture_output=True, text=True,
+                             timeout=5, creationflags=NO_WINDOW).stdout.strip()
+    except Exception:
+        return "dev"
+    m = re.fullmatch(r"v([\d.]+)(?:-(\d+)-g[0-9a-f]+)?(-dirty)?", out)
+    if not m:
+        return "dev"
+    label = m.group(1) + (f"+{m.group(2)}" if m.group(2) else "")
+    return label + ("（開発版・変更あり）" if m.group(3) else "（開発版）")
+
+
+VERSION_LABEL = dev_version_label()  # ウィンドウのタイトルなどに出す版
 SETTINGS_PATH = CACHE_DIR.parent / "settings.json"
 LAST_UPDATE_CHECK_PATH = CACHE_DIR.parent / "last_update_check"  # 最後に更新を確認した UNIX 時刻
 # show_on: 常駐時に表示するタイミング "champselect"=ピック画面から / "client"=クライアント起動時から
@@ -1112,7 +1136,7 @@ class App:
         self.compare_mode = False  # 試合外の見比べ欄を表示中か（ピックが始まったら消す）
         self.compare_cards = None  # 見比べ欄のカードを並べる Frame
 
-        root.title(f"LoL 敵スキルCD一覧 v{VERSION}")
+        root.title(f"LoL 敵スキルCD一覧 v{VERSION_LABEL}")
         # 画面に収まる高さにする（タスクバー分を空ける）
         height = min(780, root.winfo_screenheight() - 90)
         width = (min(TWO_COLUMN_WIDTH, root.winfo_screenwidth() - 40)
@@ -1250,7 +1274,7 @@ class App:
 
         if resident:
             self._set_visible(False)
-            self.tray = TrayIcon(f"LoL 敵スキルCD一覧 v{VERSION}（常駐中）",
+            self.tray = TrayIcon(f"LoL 敵スキルCD一覧 v{VERSION_LABEL}（常駐中）",
                                  on_show=lambda: self.results.put(("tray_show", None)),
                                  on_quit=lambda: self.results.put(("tray_quit", None)))
 
